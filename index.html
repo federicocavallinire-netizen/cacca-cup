@@ -1,0 +1,1738 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    
+    <!-- NUOVO: Titolo e Descrizione -->
+    <title>Cacca Cup</title>
+    <meta name="description" content="La Gara in cui tutti possono Spingere.. Un contatore social per gruppi di amici.">
+
+    <!-- NUOVO: Meta tag per PWA e "Add to Home Screen" -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Cacca Cup">
+    
+    <!-- NUOVO: Colore della barra del browser (per Android/Chrome) -->
+    <meta name="theme-color" content="#593A1F">
+
+    <!-- 
+      NUOVO: Logo e Icona (Favicon)
+      Emoji 💩 su sfondo chiaro (#FBFBF8) come da richiesta.
+    -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 fill=%22%23FBFBF8%22 /><text y=%22.9em%22 font-size=%2290%22>💩</text></svg>">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 fill=%22%23FBFBF8%22 /><text y=%22.9em%22 font-size=%2290%22>💩</text></svg>">
+
+    
+    <!-- TailwindCSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Matter.js (Motore Fisico 2D) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+    
+    <!-- Font (Inter) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <!-- Stili Personalizzati e Colori del Tema -->
+    <style>
+        :root {
+            --bg-main: #FBFBF8;
+            --text-dark: #593A1F; /* Marrone emoji */
+            --accent: #593A1F; /* Accento marrone come testo */
+            --accent-hover: #402A16; /* Hover marrone più scuro */
+            --button-text: #FBFBF8; /* Testo chiaro per pulsanti scuri */
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-main);
+            color: var(--text-dark);
+            /* Impedisce lo zoom e il "bounce" su iOS */
+            overscroll-behavior: none;
+        }
+        /* Stili per gli elementi fisici 💩 */
+        .poop-element {
+            position: absolute;
+            font-size: 2rem; /* Dimensione standard emoji */
+            user-select: none;
+            pointer-events: none;
+            /* Ottimizzazione per il rendering */
+            will-change: transform;
+        }
+        
+        /* Animazione Spinner */
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .spinner {
+            border-top-color: var(--accent);
+            animation: spin 1s linear infinite;
+        }
+        
+        /* Nascondi scrollbar per il feed della cronologia */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none; /* IE e Edge */
+            scrollbar-width: none; /* Firefox */
+        }
+    </style>
+</head>
+<body class="antialiased overflow-hidden"> <!-- Aggiunto overflow-hidden al body -->
+
+    <!-- Contenitore Principale dell'App -->
+    <!-- Aggiunto h-[100dvh] (dynamic viewport height) per gestire le barre del browser mobile -->
+    <div id="app-container" class="relative h-[100dvh] w-screen overflow-hidden">
+
+        <!-- Schermata di Caricamento Iniziale -->
+        <div id="loading-screen" class="absolute inset-0 z-50 flex flex-col items-center justify-center bg-[--bg-main]">
+            <div class="spinner h-12 w-12 rounded-full border-4 border-gray-300"></div>
+            <p class="mt-4 text-lg font-medium text-[--text-dark]">Caricamento Cacca Cup...</p>
+        </div>
+        
+        <!-- Overlay di Caricamento Generico (per chiamate API, ecc.) -->
+        <div id="loading-overlay" class="pointer-events-none fixed inset-0 z-[90] flex items-center justify-center bg-black/30 opacity-0 transition-opacity duration-300">
+            <div class="spinner h-10 w-10 rounded-full border-4 border-gray-200"></div>
+        </div>
+
+        <!-- Home Screen (Primo Accesso) -->
+        <div id="home-screen" class="hidden h-full w-full overflow-y-auto p-6 pt-12">
+            <div class="mx-auto max-w-lg">
+                <h1 class="text-center text-5xl font-black text-[--accent]">Cacca Cup</h1>
+                <!-- Sottotitolo Aggiornato -->
+                <p class="mt-2 text-center text-lg text-gray-600">La Gara in cui tutti possono Spingere..</p>
+                
+                <!-- Nickname -->
+                <div class="mt-10">
+                    <label for="nickname-input" class="block text-sm font-bold uppercase tracking-wide text-[--text-dark]">Chi è il cagone?</label>
+                    <input type="text" id="nickname-input" placeholder="Il tuo nickname..." class="mt-2 w-full rounded-lg border-2 border-[--text-dark]/30 bg-white px-4 py-3 text-lg text-[--text-dark] focus:border-[--accent] focus:outline-none focus:ring-1 focus:ring-[--accent]">
+                </div>
+
+                <!-- Azioni Gruppo -->
+                <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <button id="create-group-btn" class="w-full rounded-lg bg-[--accent] px-5 py-4 text-lg font-bold text-[--button-text] shadow-md transition hover:bg-[--accent-hover]">
+                        Crea un Gruppo
+                    </button>
+                    <button id="join-group-btn" class="w-full rounded-lg border-2 border-[--accent] px-5 py-4 text-lg font-bold text-[--accent] shadow-sm transition hover:bg-[--accent]/10">
+                        Unisciti a un Gruppo
+                    </button>
+                </div>
+
+                <!-- I Miei Gruppi -->
+                <div id="my-groups-section" class="mt-10">
+                    <h2 class="text-xl font-bold text-[--text-dark]">I Miei Gruppi</h2>
+                    <div id="my-groups-list" class="mt-3 space-y-2">
+                        <!-- I gruppi verranno aggiunti qui dinamicamente -->
+                        <p id="no-groups-msg" class="text-gray-500">Non sei ancora in nessun gruppo.</p>
+                    </div>
+                </div>
+
+                <!-- Classifica Nazionale -->
+                <div class="mt-10 mb-10">
+                    <h2 class="text-xl font-bold text-[--text-dark]">Classifica Nazionale 🏆</h2>
+                    <div id="national-leaderboard" class="mt-3 space-y-2 rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+                        <!-- Classifica caricata qui -->
+                        <p id="loading-leaderboard-msg" class="text-gray-500">Caricamento classifica...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Schermata di Gioco (Mucchio Personale) -->
+        <div id="game-screen" class="hidden h-full w-full flex-col">
+            <!-- Canvas per Matter.js (invisibile, ma definisce i bordi) -->
+            <!-- Gli elementi 💩 saranno div assoluti controllati dalla fisica -->
+            
+            <!-- Header Cliccabile -->
+            <header id="game-header" class="absolute top-0 left-0 right-0 z-20 cursor-pointer bg-[--bg-main]/80 p-4 pt-6 shadow-md backdrop-blur-sm transition hover:bg-white/80">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 id="group-name-header" class="text-2xl font-bold text-[--text-dark] truncate max-w-[250px] sm:max-w-full">Nome Gruppo</h2>
+                        <p class="font-semibold text-gray-500">
+                            Gara Attuale: <span id="group-race-total" class="font-bold text-[--text-dark]">0</span>
+                        </p>
+                    </div>
+                    <button id="main-menu-btn" class="z-30 rounded-full p-2 text-[--text-dark] hover:bg-gray-200">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
+                        </svg>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Area Contenuto Principale -->
+            <main class="relative z-10 flex flex-grow flex-col items-center justify-between pt-24 text-center">
+                
+                <!-- Div vuoto per spingere il pulsante al centro e il testo in basso -->
+                <div></div>
+
+                <!-- Pulsante Cacca al Centro -->
+                <div class="relative z-10">
+                    <button id="log-poop-btn" class="mt-8 text-8xl transition-transform duration-100 active:scale-90 md:text-9xl">
+                        💩
+                    </button>
+                </div>
+
+                <!-- Nickname e Conteggio in Basso -->
+                <div class="relative z-10 mb-8">
+                    <h3 id="user-nickname-display" class="text-2xl font-semibold text-[--text-dark]">Nickname</h3>
+                    <p class="text-xl text-gray-600">
+                        Conto Cacche (Gara): <span id="personal-count" class="font-bold text-[--text-dark]">0</span>
+                    </p>
+                </div>
+            </main>
+            
+            <!-- Contenitore per le emoji 💩 fisiche -->
+            <div id="physics-container" class="absolute inset-0 z-0">
+                <!-- Le 💩 (div .poop-element) verranno aggiunte qui -->
+            </div>
+        </div>
+
+        <!-- Pannello Gruppo (Menu Laterale) -->
+        <div id="group-panel-overlay" class="pointer-events-none fixed inset-0 z-30 bg-black/0 opacity-0 transition-all duration-300"></div>
+        <aside id="group-panel" class="fixed top-0 right-0 z-40 h-full w-full max-w-md transform overflow-y-auto bg-white shadow-2xl transition-transform duration-300 ease-in-out translate-x-full">
+            <div class="flex h-full flex-col">
+                <!-- Header Pannello -->
+                <div class="flex items-center justify-between border-b border-gray-200 p-4">
+                    <h3 class="text-2xl font-bold text-[--text-dark]">Dettagli Gruppo</h3>
+                    <button id="close-panel-btn" class="rounded-full p-2 text-gray-500 hover:bg-gray-100">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- ID Gruppo -->
+                <div class="p-4 border-b border-gray-200">
+                    <label class="block text-xs font-bold uppercase tracking-wide text-gray-500 mb-1">ID Gruppo (per invitare)</label>
+                    <div class="flex items-center space-x-2">
+                        <input id="group-id-display" type="text" readonly class="flex-grow rounded-lg border-2 border-gray-300 bg-gray-100 px-3 py-2 text-sm font-mono text-gray-700 focus:outline-none" value="...">
+                        <button id="copy-group-id-btn" class="flex-shrink-0 rounded-lg p-2 text-gray-600 hover:bg-gray-100 hover:text-[--accent]" title="Copia ID Gruppo">
+                            <!-- Icona Copia -->
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                <path d="M8 3a1 1 0 011-1h2a1 1 0 110 2H9a1 1 0 01-1-1z" />
+                                <path d="M6 3a2 2 0 00-2 2v11a2 2 0 002 2h8a2 2 0 002-2V5a2 2 0 00-2-2 3 3 0 01-3 3H9a3 3 0 01-3-3z" />
+                            </svg>
+                        </button>
+                        <button id="share-group-id-btn" class="flex-shrink-0 rounded-lg p-2 text-gray-600 hover:bg-gray-100 hover:text-green-600" title="Condividi Invito">
+                            <!-- Icona Condividi -->
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                <path d="M15 8a3 3 0 10-2.977-2.63l-4.94 2.47a3 3 0 100 4.319l4.94 2.47a3 3 0 10.895-1.789l-4.94-2.47a3.027 3.027 0 000-.74l4.94-2.47C13.456 7.68 14.19 8 15 8z" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Toggle Gara / Totale -->
+                <div class="p-4">
+                    <div class="relative flex w-full rounded-full bg-gray-100 p-1">
+                        <span id="stats-toggle-bg" class="absolute top-1 bottom-1 w-1/2 rounded-full bg-white shadow-md transition-all duration-300"></span>
+                        <button id="toggle-race" class="relative z-10 w-1/2 py-2 font-bold text-[--accent]">Gara Attuale</button>
+                        <button id="toggle-total" class="relative z-10 w-1/2 py-2 font-semibold text-gray-600">Totale</button>
+                    </div>
+                </div>
+
+                <!-- Contenuto Pannello -->
+                <div class="flex-grow overflow-y-auto p-4 pt-0">
+                    <!-- Classifica -->
+                    <h4 class="mt-2 text-lg font-bold uppercase tracking-wider text-[--text-dark]">Classifica</h4>
+                    <div id="group-leaderboard" class="mt-2 space-y-2">
+                        <!-- Membri caricati qui -->
+                    </div>
+
+                    <!-- Riassunto Epico IA -->
+                    <button id="gemini-summary-btn" class="mt-4 flex w-full items-center justify-center space-x-2 rounded-lg border-2 border-purple-400 bg-purple-50 px-4 py-3 font-semibold text-purple-700 transition hover:bg-purple-100">
+                        <span class="text-xl">✨</span>
+                        <span>Riassunto Epico della Gara</span>
+                    </button>
+
+                    <!-- Sezione Gara Attuale -->
+                    <div id="race-section" class="mt-6">
+                        <h4 class="text-lg font-bold uppercase tracking-wider text-[--text-dark]">Storico Gara 📜</h4>
+                        <div id="race-history-feed" class="no-scrollbar mt-2 h-64 space-y-3 overflow-y-auto rounded-lg border border-gray-200 bg-gray-50 p-3">
+                            <!-- Feed caricato qui -->
+                        </div>
+                    </div>
+
+                    <!-- Sezione Totale -->
+                    <div id="total-section" class="mt-6 hidden">
+                        <h4 class="text-lg font-bold uppercase tracking-wider text-[--text-dark]">Mucchio del Gruppo (%)</h4>
+                        <div class="mt-3 w-full rounded-lg bg-gray-100">
+                            <div id="stacked-bar-chart" class="flex h-8 w-full overflow-hidden rounded-lg">
+                                <!-- Barre caricate qui -->
+                            </div>
+                        </div>
+                        <div id="stacked-bar-legend" class="mt-3 space-y-1 text-sm">
+                            <!-- Legenda caricata qui -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer Pannello (Admin) -->
+                <div class="mt-auto border-t border-gray-200 p-4">
+                    <!-- Pulsante Scarica (ora marrone) -->
+                    <button id="flush-btn" class="w-full rounded-lg bg-[--accent] px-4 py-3 font-bold text-[--button-text] shadow-md transition hover:bg-[--accent-hover]">
+                        🚽 Scarica il Mucchio (Inizia Nuova Gara)
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Modali -->
+
+        <!-- Modale Menu Principale (3 puntini) -->
+        <div id="main-menu-modal" class="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-black/30 opacity-0 transition-opacity">
+            <div id="main-menu-content" class="w-11/12 max-w-xs scale-95 transform rounded-lg bg-white p-4 shadow-xl transition-all">
+                <h3 class="text-lg font-bold text-center mb-4 text-[--text-dark]">Menu</h3>
+                <div class="space-y-3">
+                    <button id="group-settings-btn" class="w-full rounded-lg border border-gray-300 px-4 py-3 font-semibold text-[--text-dark] hover:bg-gray-100">Impostazioni Gruppo</button>
+                    <button id="change-name-btn" class="w-full rounded-lg border border-gray-300 px-4 py-3 font-semibold text-[--text-dark] hover:bg-gray-100">Cambia Nome</button>
+                    <button id="go-home-btn" class="w-full rounded-lg border border-gray-300 px-4 py-3 font-semibold text-[--text-dark] hover:bg-gray-100">Torna alla Home</button>
+                    <button id="leave-group-btn" class="w-full rounded-lg bg-red-50 px-4 py-3 font-semibold text-red-600 hover:bg-red-100">Esci dal Gruppo</button>
+                    <button id="close-main-menu-btn" class="mt-4 w-full rounded-lg bg-gray-200 px-4 py-2 font-semibold text-gray-700 hover:bg-gray-300">Annulla</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Modale Generico (Crea, Unisciti, Cambia Nome) -->
+        <div id="form-modal" class="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-black/30 opacity-0 transition-opacity">
+            <div id="form-modal-content" class="w-11/12 max-w-sm scale-95 transform rounded-lg bg-white p-6 shadow-xl transition-all">
+                <h3 id="form-modal-title" class="text-xl font-bold text-[--text-dark]">Titolo Modale</h3>
+                <p id="form-modal-subtitle" class="text-gray-600 mt-1"></p>
+                <div id="form-modal-body" class="mt-4 space-y-3">
+                    <!-- Input verranno iniettati qui -->
+                </div>
+                <div class="mt-6 flex justify-end space-x-3">
+                    <button id="form-modal-cancel" class="rounded-lg border border-gray-300 px-4 py-2 font-semibold text-gray-700 hover:bg-gray-100">Annulla</button>
+                    <button id="form-modal-submit" class="rounded-lg bg-[--accent] px-4 py-2 font-bold text-[--button-text] shadow-md hover:bg-[--accent-hover]">Conferma</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Modale Riassunto Epico -->
+        <div id="gemini-modal" class="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-black/30 opacity-0 transition-opacity">
+             <div id="gemini-modal-content" class="w-11/12 max-w-lg scale-95 transform rounded-lg bg-white shadow-xl transition-all">
+                <div class="flex items-center justify-between border-b p-4">
+                     <h3 class="text-xl font-bold text-purple-700">✨ Riassunto Epico</h3>
+                     <button id="gemini-modal-close" class="rounded-full p-1 text-gray-500 hover:bg-gray-100">&times;</button>
+                </div>
+                <div id="gemini-modal-body" class="p-6 max-h-[60vh] overflow-y-auto">
+                    <div id="gemini-loading" class="flex flex-col items-center justify-center py-10">
+                        <div class="spinner h-10 w-10 rounded-full border-4 border-gray-300"></div>
+                        <p class="mt-4 font-semibold text-gray-600">Il nostro cronista sta affilando la penna...</p>
+                    </div>
+                    <div id="gemini-result" class="hidden whitespace-pre-wrap leading-relaxed text-[--text-dark]"></div>
+                    <!-- Pulsante Condividi Aggiunto -->
+                    <button id="gemini-share-btn" class="hidden mt-4 w-full flex items-center justify-center space-x-2 rounded-lg bg-green-500 px-4 py-3 font-bold text-white shadow-md transition hover:bg-green-600">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                            <path d="M15 8a3 3 0 10-2.977-2.63l-4.94 2.47a3 3 0 100 4.319l4.94 2.47a3 3 0 10.895-1.789l-4.94-2.47a3.027 3.027 0 000-.74l4.94-2.47C13.456 7.68 14.19 8 15 8z" />
+                        </svg>
+                        <span>Condividi Riassunto</span>
+                    </button>
+                </div>
+             </div>
+        </div>
+        
+        <!-- Modale Impostazioni Gruppo -->
+        <div id="group-settings-modal" class="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-black/30 opacity-0 transition-opacity">
+             <div id="group-settings-content" class="w-11/12 max-w-sm scale-95 transform rounded-lg bg-white p-6 shadow-xl transition-all">
+                <h3 class="text-xl font-bold text-[--text-dark]">Impostazioni Gruppo</h3>
+                <div class="mt-4">
+                    <label class="text-base font-semibold text-gray-700">Durata Gara</label>
+                    <p class="text-sm text-gray-500 mb-2">Questo definisce l'obiettivo. Lo "scarico" è ancora manuale.</p>
+                    <fieldset class="space-y-2">
+                        <div class="flex items-center">
+                            <input id="duration-manual" name="race-duration" type="radio" value="manual" class="h-4 w-4 text-[--accent] border-gray-300 focus:ring-[--accent]">
+                            <label for="duration-manual" class="ml-3 block text-sm font-medium text-gray-700">Manuale (default)</label>
+                        </div>
+                        <div class="flex items-center">
+                            <input id="duration-weekly" name="race-duration" type="radio" value="weekly" class="h-4 w-4 text-[--accent] border-gray-300 focus:ring-[--accent]">
+                            <label for="duration-weekly" class="ml-3 block text-sm font-medium text-gray-700">Settimanale</label>
+                        </div>
+                        <div class="flex items-center">
+                            <input id="duration-monthly" name="race-duration" type="radio" value="monthly" class="h-4 w-4 text-[--accent] border-gray-300 focus:ring-[--accent]">
+                            <label for="duration-monthly" class="ml-3 block text-sm font-medium text-gray-700">Mensile</label>
+                        </div>
+                        <div class="flex items-center">
+                            <input id="duration-yearly" name="race-duration" type="radio" value="yearly" class="h-4 w-4 text-[--accent] border-gray-300 focus:ring-[--accent]">
+                            <label for="duration-yearly" class="ml-3 block text-sm font-medium text-gray-700">Annuale</label>
+                        </div>
+                    </fieldset>
+                </div>
+                <div class="mt-6 flex justify-end space-x-3">
+                    <button id="group-settings-cancel" class="rounded-lg border border-gray-300 px-4 py-2 font-semibold text-gray-700 hover:bg-gray-100">Annulla</button>
+                    <button id="group-settings-save" class="rounded-lg bg-[--accent] px-4 py-2 font-bold text-[--button-text] shadow-md hover:bg-[--accent-hover]">Salva</button>
+                </div>
+             </div>
+        </div>
+        
+        <!-- Modale di Messaggio (sostituto di alert) -->
+        <div id="message-modal" class="pointer-events-none fixed inset-0 z-[100] flex items-center justify-center bg-black/30 opacity-0 transition-opacity">
+            <div id="message-modal-content" class="w-11/12 max-w-sm scale-95 transform rounded-lg bg-white p-6 shadow-xl transition-all">
+                <h3 id="message-modal-title" class="text-lg font-bold text-[--text-dark]">Notifica</h3>
+                <p id="message-modal-text" class="mt-2 text-gray-700"></p>
+                <div class="mt-6 flex justify-end">
+                    <button id="message-modal-ok" class="rounded-lg bg-[--accent] px-5 py-2 font-bold text-[--button-text] shadow-md hover:bg-[--accent-hover]">OK</button>
+                </div>
+            </div>
+        </div>
+
+    </div> <!-- Fine #app-container -->
+
+
+    <!-- Script Firebase e Logica App -->
+    <script type="module">
+        // Import Firebase
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { 
+            getAuth, 
+            signInAnonymously, 
+            signInWithCustomToken, 
+            onAuthStateChanged 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { 
+            getFirestore, 
+            doc, 
+            getDoc, 
+            setDoc, 
+            addDoc, 
+            updateDoc, 
+            deleteDoc, 
+            onSnapshot, 
+            collection, 
+            query, 
+            where, 
+            increment,
+            serverTimestamp,
+            Timestamp,
+            writeBatch,
+            arrayUnion,
+            arrayRemove,
+            deleteField,
+            orderBy,
+            limit
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        
+        // Configurazione e Variabili Globali
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'cacca-cup-default';
+        
+        let app, db, auth;
+        let userId = null;
+        let isAuthReady = false;
+        
+        let currentGroupId = null;
+        let currentGroupData = null;
+        let currentUserData = null;
+        let currentAllPoops = []; // Array di tutti i documenti poop per il gruppo
+        
+        let unsubGroupData = () => {};
+        let unsubPoops = () => {};
+        let unsubMyGroups = () => {};
+        let unsubNationalLeaderboard = () => {};
+        
+        let lastRaceStartDate = null; // Per tracciare il reset della gara
+        
+        // Variabili Matter.js
+        const { Engine, Render, Runner, World, Body, Bodies, Composite, Events } = Matter;
+        let engine, runner;
+        let physicsElements = new Map(); // Map<body.id, htmlElement>
+        let worldWidth = window.innerWidth;
+        let worldHeight = window.innerHeight;
+        let ground, leftWall, rightWall;
+
+        // DOM Elements
+        const screens = {
+            loading: document.getElementById('loading-screen'),
+            home: document.getElementById('home-screen'),
+            game: document.getElementById('game-screen')
+        };
+        const overlays = {
+            loading: document.getElementById('loading-overlay')
+        };
+        const panels = {
+            group: document.getElementById('group-panel'),
+            groupOverlay: document.getElementById('group-panel-overlay')
+        };
+        const modals = {
+            mainMenu: document.getElementById('main-menu-modal'),
+            mainMenuContent: document.getElementById('main-menu-content'),
+            form: document.getElementById('form-modal'),
+            formContent: document.getElementById('form-modal-content'),
+            gemini: document.getElementById('gemini-modal'),
+            geminiContent: document.getElementById('gemini-modal-content'),
+            groupSettings: document.getElementById('group-settings-modal'),
+            groupSettingsContent: document.getElementById('group-settings-content'),
+            message: document.getElementById('message-modal'),
+            messageContent: document.getElementById('message-modal-content')
+        };
+        
+        // --- FUNZIONI DI UTILITÀ ---
+
+        function showScreen(screenId) {
+            Object.values(screens).forEach(s => s.classList.add('hidden'));
+            if (screens[screenId]) {
+                screens[screenId].classList.remove('hidden');
+            }
+        }
+        
+        function showLoading(show) {
+            if (show) {
+                overlays.loading.classList.remove('opacity-0', 'pointer-events-none');
+            } else {
+                overlays.loading.classList.add('opacity-0', 'pointer-events-none');
+            }
+        }
+        
+        function showModal(modal, content) {
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+            content.classList.remove('scale-95');
+        }
+        
+        function hideModal(modal, content) {
+            modal.classList.add('opacity-0', 'pointer-events-none');
+            content.classList.add('scale-95');
+        }
+        
+        function showMessage(text, title = "Notifica") {
+            document.getElementById('message-modal-title').innerText = title;
+            document.getElementById('message-modal-text').innerText = text;
+            showModal(modals.message, modals.messageContent);
+        }
+        
+        function formatPreciseTime(timestamp) {
+            if (!timestamp) return '...';
+            const date = timestamp.toDate();
+            
+            const hours = date.getHours().toString().padStart(2, '0');
+            const minutes = date.getMinutes().toString().padStart(2, '0');
+            
+            const now = new Date();
+            const isToday = now.toDateString() === date.toDateString();
+            
+            if (isToday) {
+                return `alle ${hours}:${minutes}`;
+            } else {
+                const day = date.getDate().toString().padStart(2, '0');
+                const month = (date.getMonth() + 1).toString().padStart(2, '0'); // Mesi sono 0-based
+                return `il ${day}/${month} alle ${hours}:${minutes}`;
+            }
+        }
+        
+        // Genera colori casuali ma carini per il grafico a barre
+        const colorPalette = [
+            '#EF4444', '#F97316', '#F59E0B', '#EAB308', '#84CC16', '#22C55E',
+            '#10B981', '#14B8A6', '#06B6D4', '#0EA5E9', '#3B82F6', '#6366F1',
+            '#8B5CF6', '#A855F7', '#D946EF', '#EC4899', '#F43F5E'
+        ];
+        let colorIndex = 0;
+        const memberColors = new Map();
+        
+        function getMemberColor(uid) {
+            if (!memberColors.has(uid)) {
+                memberColors.set(uid, colorPalette[colorIndex % colorPalette.length]);
+                colorIndex++;
+            }
+            return memberColors.get(uid);
+        }
+
+        // --- FUNZIONI DI GESTIONE FISICA (MATTER.JS) ---
+        
+        function setupPhysics() {
+            engine = Engine.create({
+                gravity: { y: 0.6 } // Gravità realistica
+            });
+            
+            // Creiamo i bordi del mondo
+            worldWidth = screens.game.clientWidth;
+            worldHeight = screens.game.clientHeight;
+            
+            // Pavimento (alzato di 60px dal fondo per essere visibile sopra la UI)
+            ground = Bodies.rectangle(worldWidth / 2, worldHeight - 30, worldWidth, 60, { isStatic: true, render: { visible: false } });
+            leftWall = Bodies.rectangle(-30, worldHeight / 2, 60, worldHeight, { isStatic: true, render: { visible: false } });
+            rightWall = Bodies.rectangle(worldWidth + 30, worldHeight / 2, 60, worldHeight, { isStatic: true, render: { visible: false } });
+            
+            Composite.add(engine.world, [ground, leftWall, rightWall]);
+            
+            // Non usiamo il Render di Matter.js, ma il Runner sì
+            runner = Runner.create();
+            Runner.run(runner, engine);
+            
+            // Loop di aggiornamento per sincronizzare i DIV con i corpi fisici
+            Events.on(engine, 'afterUpdate', syncPhysicsElements);
+            
+            // Gestione resize
+            window.addEventListener('resize', () => {
+                worldWidth = screens.game.clientWidth;
+                worldHeight = screens.game.clientHeight;
+                
+                // Aggiorna posizione e dimensioni dei bordi
+                Body.setPosition(ground, { x: worldWidth / 2, y: worldHeight - 30 }); // Posiziona il centro 30px sopra il fondo
+                Body.setVertices(ground, [
+                    { x: 0, y: worldHeight - 60 }, // Angolo in alto a sx
+                    { x: worldWidth, y: worldHeight - 60 }, // Angolo in alto a dx
+                    { x: worldWidth, y: worldHeight }, // Angolo in basso a dx
+                    { x: 0, y: worldHeight }  // Angolo in basso a sx
+                ]);
+                Body.setPosition(leftWall, { x: -30, y: worldHeight / 2 });
+                Body.setPosition(rightWall, { x: worldWidth + 30, y: worldHeight / 2 });
+            });
+        }
+        
+        function addPoopToPhysics() {
+            if (!engine) return;
+            
+            const x = worldWidth / 2 + (Math.random() - 0.5) * 50; // Posizione X casuale al centro
+            const y = worldHeight / 2 - 50; // Parte dal CENTRO dello schermo (non dall'alto)
+            const radius = 16; // Raggio per la fisica (metà font-size 2rem)
+            
+            const body = Bodies.circle(x, y, radius, {
+                restitution: 0.4, // Rimbalzo
+                friction: 0.5, // Attrito
+                density: 0.001
+            });
+            
+            const poopEl = document.createElement('div');
+            poopEl.innerHTML = '💩';
+            poopEl.className = 'poop-element';
+            poopEl.dataset.bodyId = body.id;
+            
+            document.getElementById('physics-container').appendChild(poopEl);
+            physicsElements.set(body.id, poopEl);
+            Composite.add(engine.world, body);
+        }
+        
+        function syncPhysicsElements() {
+            physicsElements.forEach((el, id) => {
+                const body = Composite.get(engine.world, id, 'body');
+                if (body) {
+                    // Sincronizza posizione e rotazione del DIV
+                    // Sottraiamo il raggio per centrare il div sul corpo
+                    el.style.transform = `translate(${body.position.x - 16}px, ${body.position.y - 16}px) rotate(${body.angle}rad)`;
+                } else {
+                    // Rimuovi l'elemento se il corpo non esiste più
+                    el.remove();
+                    physicsElements.delete(id);
+                }
+            });
+        }
+
+        function clearPhysicsWorld() {
+            if (!engine) return;
+            
+            // Rimuovi tutti i corpi tranne i bordi
+            const allBodies = Composite.allBodies(engine.world);
+            allBodies.forEach(body => {
+                if (!body.isStatic) {
+                    Composite.remove(engine.world, body);
+                }
+            });
+            
+            // Rimuovi tutti gli elementi HTML
+            document.getElementById('physics-container').innerHTML = '';
+            physicsElements.clear();
+        }
+
+        // --- FUNZIONI DI GESTIONE FIREBASE ---
+        
+        function getCollectionPath(collectionName) {
+            return `artifacts/${appId}/public/data/${collectionName}`;
+        }
+        
+        function getUserDataPath(uid) {
+            return `artifacts/${appId}/public/data/users/${uid}`;
+        }
+        
+        async function initializeAppAndAuth() {
+            try {
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                
+                onAuthStateChanged(auth, async (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        isAuthReady = true;
+                        console.log("Utente autenticato:", userId);
+                        await loadInitialData();
+                    } else {
+                        isAuthReady = false;
+                        console.log("Nessun utente, tentativo di login...");
+                        try {
+                            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                                await signInWithCustomToken(auth, __initial_auth_token);
+                            } else {
+                                await signInAnonymously(auth);
+                            }
+                        } catch (authError) {
+                            console.error("Errore di autenticazione anonima:", authError);
+                            showMessage("Errore critico di autenticazione. Ricarica la pagina.", "Errore");
+                        }
+                    }
+                });
+            } catch (e) {
+                console.error("Errore Inizializzazione Firebase:", e);
+                showMessage("Impossibile caricare l'app. Controlla la connessione.", "Errore");
+            }
+        }
+        
+        async function loadInitialData() {
+            if (!isAuthReady || !userId) return;
+
+            // Carica nickname salvato
+            const savedNickname = localStorage.getItem('caccaNickname');
+            if (savedNickname) {
+                document.getElementById('nickname-input').value = savedNickname;
+            }
+
+            // Carica dati utente da Firestore
+            await loadUserData();
+
+            // Controlla se c'è un gruppo salvato per l'accesso rapido
+            const savedGroupId = localStorage.getItem('caccaGroupId');
+            if (savedGroupId && currentUserData.joinedGroups?.includes(savedGroupId)) {
+                await joinGroup(savedGroupId);
+            } else {
+                // Altrimenti, mostra la Home
+                localStorage.removeItem('caccaGroupId'); // Rimuovi ID non valido
+                await loadHomeScreenData();
+                showScreen('home');
+            }
+            screens.loading.classList.add('hidden'); // Nascondi caricamento iniziale
+        }
+        
+        async function loadUserData() {
+            if (!userId) return;
+            const userDocRef = doc(db, getUserDataPath(userId));
+            const userDocSnap = await getDoc(userDocRef);
+            if (userDocSnap.exists()) {
+                currentUserData = userDocSnap.data();
+                // Sincronizza nickname
+                if (currentUserData.lastNickname) {
+                    document.getElementById('nickname-input').value = currentUserData.lastNickname;
+                    localStorage.setItem('caccaNickname', currentUserData.lastNickname);
+                }
+            } else {
+                // Primo accesso in assoluto
+                currentUserData = { joinedGroups: [] };
+            }
+        }
+        
+        async function updateNickname(newNickname) {
+            if (!newNickname || newNickname.trim().length < 3) {
+                showMessage("Il nickname deve essere almeno 3 caratteri.", "Errore");
+                return false;
+            }
+            localStorage.setItem('caccaNickname', newNickname);
+            document.getElementById('nickname-input').value = newNickname;
+            
+            // Aggiorna in Firestore (dati utente e membro del gruppo)
+            showLoading(true);
+            try {
+                const batch = writeBatch(db);
+                
+                // 1. Aggiorna lastNickname in user doc
+                const userDocRef = doc(db, getUserDataPath(userId));
+                batch.set(userDocRef, { lastNickname: newNickname }, { merge: true });
+
+                // 2. Aggiorna nickname in memberDetails del gruppo attuale (se esiste)
+                if (currentGroupId) {
+                    const groupDocRef = doc(db, getCollectionPath('groups'), currentGroupId);
+                    batch.update(groupDocRef, {
+                        [`memberDetails.${userId}`]: newNickname
+                    });
+                }
+                
+                await batch.commit();
+                
+                // Aggiorna dati locali
+                currentUserData.lastNickname = newNickname;
+                if(currentGroupData) {
+                    currentGroupData.memberDetails[userId] = newNickname;
+                }
+                
+                document.getElementById('user-nickname-display').innerText = newNickname;
+                hideModal(modals.form, modals.formContent);
+                
+            } catch (e) {
+                console.error("Errore aggiornamento nickname:", e);
+                showMessage("Impossibile aggiornare il nickname. Riprova.", "Errore");
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function getNickname() {
+            const nickname = document.getElementById('nickname-input').value.trim();
+            if (!nickname || nickname.length < 3) {
+                showMessage("Per favore, inserisci un nickname di almeno 3 caratteri.", "Attenzione");
+                return null;
+            }
+            return nickname;
+        }
+
+        // --- GESTIONE HOME SCREEN ---
+        
+        async function loadHomeScreenData() {
+            // Pulisce eventuali listener precedenti
+            unsubMyGroups();
+            unsubNationalLeaderboard();
+            
+            // 1. Carica "I Miei Gruppi"
+            const myGroupsList = document.getElementById('my-groups-list');
+            const noGroupsMsg = document.getElementById('no-groups-msg');
+            
+            if (currentUserData.joinedGroups && currentUserData.joinedGroups.length > 0) {
+                // Usiamo onSnapshot per aggiornamenti in tempo reale (es. nome gruppo)
+                const q = query(
+                    collection(db, getCollectionPath('groups')),
+                    where('__name__', 'in', currentUserData.joinedGroups)
+                );
+                
+                unsubMyGroups = onSnapshot(q, (querySnapshot) => {
+                    if (querySnapshot.empty) {
+                        myGroupsList.innerHTML = '';
+                        noGroupsMsg.classList.remove('hidden');
+                    } else {
+                        noGroupsMsg.classList.add('hidden');
+                        myGroupsList.innerHTML = ''; // Pulisci lista
+                        querySnapshot.forEach((doc) => {
+                            const group = doc.data();
+                            const groupEl = document.createElement('button');
+                            groupEl.className = "w-full text-left p-4 bg-white rounded-lg shadow-sm border border-gray-200 hover:bg-gray-50 transition";
+                            groupEl.innerHTML = `<span class="font-bold text-lg text-[--text-dark]">${group.name}</span>`;
+                            groupEl.onclick = () => joinGroup(doc.id);
+                            myGroupsList.appendChild(groupEl);
+                        });
+                    }
+                }, (error) => {
+                     console.error("Errore nel caricare 'I Miei Gruppi':", error);
+                     myGroupsList.innerHTML = `<p class="text-red-500">Impossibile caricare i gruppi.</p>`;
+                });
+
+            } else {
+                myGroupsList.innerHTML = '';
+                noGroupsMsg.classList.remove('hidden');
+            }
+
+            // 2. Carica "Classifica Nazionale"
+            const leaderboardList = document.getElementById('national-leaderboard');
+            const loadingLeaderboardMsg = document.getElementById('loading-leaderboard-msg');
+            
+            // Usiamo onSnapshot anche qui per una classifica live
+            const ql = query(
+                collection(db, getCollectionPath('groupAggregates')),
+                orderBy('totalCount', 'desc'), // Richiede un indice in Firestore
+                limit(10)
+            );
+            
+            unsubNationalLeaderboard = onSnapshot(ql, (querySnapshot) => {
+                if (querySnapshot.empty) {
+                    loadingLeaderboardMsg.innerText = "Nessun gruppo in classifica. Creane uno!";
+                } else {
+                    loadingLeaderboardMsg.classList.add('hidden');
+                    leaderboardList.innerHTML = ''; // Pulisci
+                    let rank = 1;
+                    querySnapshot.forEach((doc) => {
+                        const group = doc.data();
+                        const rankEmoji = rank === 1 ? '🥇' : (rank === 2 ? '🥈' : (rank === 3 ? '🥉' : ''));
+                        const itemEl = document.createElement('div');
+                        itemEl.className = "flex justify-between items-center py-1";
+                        itemEl.innerHTML = `
+                            <span class="font-semibold text-gray-800"><span class="inline-block w-6">${rank}. ${rankEmoji}</span>${group.name}</span>
+                            <span class="font-bold text-[--text-dark]">${group.totalCount} 💩</span>
+                        `;
+                        leaderboardList.appendChild(itemEl);
+                        rank++;
+                    });
+                }
+            }, (error) => {
+                console.error("Errore caricamento Classifica Nazionale:", error);
+                loadingLeaderboardMsg.innerText = "Impossibile caricare la classifica.";
+                // Questo errore è spesso dovuto a un indice mancante in Firestore
+                if (error.code === 'failed-precondition') {
+                     loadingLeaderboardMsg.innerHTML += '<br><small>Potrebbe essere necessario un indice in Firestore.</small>';
+                }
+            });
+        }
+        
+        async function handleCreateGroup() {
+            const nickname = getNickname();
+            if (!nickname) return;
+            
+            if (currentUserData.joinedGroups.length >= 3) {
+                showMessage("Hai raggiunto il limite massimo di 3 gruppi.", "Limite Raggiunto");
+                return;
+            }
+
+            // Mostra modale per nome gruppo
+            document.getElementById('form-modal-title').innerText = "Crea un Nuovo Gruppo";
+            document.getElementById('form-modal-subtitle').innerText = "Come si chiamerà il vostro covo?";
+            document.getElementById('form-modal-body').innerHTML = `
+                <input type="text" id="new-group-name" placeholder="Nome Gruppo (es. Amici del Bagno)" class="w-full rounded-lg border-2 border-gray-300 px-4 py-3 focus:border-[--accent] focus:outline-none">
+            `;
+            document.getElementById('form-modal-submit').innerText = "Crea";
+            showModal(modals.form, modals.formContent);
+            
+            // Handler per il submit
+            document.getElementById('form-modal-submit').onclick = async () => {
+                const groupName = document.getElementById('new-group-name').value.trim();
+                if (!groupName || groupName.length < 3) {
+                    showMessage("Il nome del gruppo deve essere almeno 3 caratteri.", "Errore");
+                    return;
+                }
+                
+                showLoading(true);
+                hideModal(modals.form, modals.formContent);
+                
+                try {
+                    const batch = writeBatch(db);
+                    
+                    // 1. Crea il documento del gruppo
+                    const newGroupRef = doc(collection(db, getCollectionPath('groups')));
+                    const timestamp = serverTimestamp();
+                    batch.set(newGroupRef, {
+                        name: groupName,
+                        createdAt: timestamp,
+                        currentRaceStartDate: timestamp, // La gara inizia ora
+                        raceDuration: 'manual', // Impostazione predefinita durata gara
+                        memberDetails: {
+                            [userId]: nickname // Aggiungi il creatore come membro
+                        }
+                    });
+                    
+                    // 2. Crea il documento aggregato per la classifica nazionale
+                    const aggRef = doc(db, getCollectionPath('groupAggregates'), newGroupRef.id);
+                    batch.set(aggRef, {
+                        name: groupName,
+                        totalCount: 0 // Inizia da 0
+                    });
+                    
+                    // 3. Aggiorna i dati dell'utente
+                    const userRef = doc(db, getUserDataPath(userId));
+                    batch.set(userRef, {
+                        lastNickname: nickname,
+                        joinedGroups: arrayUnion(newGroupRef.id)
+                    }, { merge: true });
+                    
+                    await batch.commit();
+                    
+                    // Aggiorna dati locali e salva nickname
+                    currentUserData.joinedGroups.push(newGroupRef.id);
+                    currentUserData.lastNickname = nickname;
+                    localStorage.setItem('caccaNickname', nickname);
+                    
+                    // Entra nel gruppo appena creato
+                    await joinGroup(newGroupRef.id);
+                    
+                } catch (e) {
+                    console.error("Errore creazione gruppo:", e);
+                    showMessage("Impossibile creare il gruppo. Riprova.", "Errore");
+                } finally {
+                    showLoading(false);
+                }
+            };
+        }
+        
+        async function handleJoinGroup() {
+            const nickname = getNickname();
+            if (!nickname) return;
+            
+            if (currentUserData.joinedGroups.length >= 3) {
+                showMessage("Hai raggiunto il limite massimo di 3 gruppi.", "Limite Raggiunto");
+                return;
+            }
+
+            // Mostra modale per ID gruppo
+            document.getElementById('form-modal-title').innerText = "Unisciti a un Gruppo";
+            document.getElementById('form-modal-subtitle').innerText = "Incolla l'ID del gruppo (chiedilo a un amico).";
+            document.getElementById('form-modal-body').innerHTML = `
+                <input type="text" id="join-group-id" placeholder="ID Gruppo" class="w-full rounded-lg border-2 border-gray-300 px-4 py-3 focus:border-[--accent] focus:outline-none">
+            `;
+             document.getElementById('form-modal-submit').innerText = "Unisciti";
+            showModal(modals.form, modals.formContent);
+
+            // Handler per il submit
+            document.getElementById('form-modal-submit').onclick = async () => {
+                const groupIdToJoin = document.getElementById('join-group-id').value.trim();
+                if (!groupIdToJoin) {
+                    showMessage("Inserisci un ID gruppo.", "Errore");
+                    return;
+                }
+                
+                showLoading(true);
+                hideModal(modals.form, modals.formContent);
+                
+                try {
+                    const groupDocRef = doc(db, getCollectionPath('groups'), groupIdToJoin);
+                    const groupDocSnap = await getDoc(groupDocRef);
+                    
+                    if (!groupDocSnap.exists()) {
+                        throw new Error("Gruppo non trovato.");
+                    }
+                    
+                    const batch = writeBatch(db);
+                    
+                    // 1. Aggiorna i memberDetails del gruppo
+                    batch.update(groupDocRef, {
+                        [`memberDetails.${userId}`]: nickname
+                    });
+                    
+                    // 2. Aggiorna i dati dell'utente
+                    const userRef = doc(db, getUserDataPath(userId));
+                    batch.set(userRef, {
+                        lastNickname: nickname,
+                        joinedGroups: arrayUnion(groupIdToJoin)
+                    }, { merge: true });
+                    
+                    await batch.commit();
+
+                    // Aggiorna dati locali e salva nickname
+                    currentUserData.joinedGroups.push(groupIdToJoin);
+                    currentUserData.lastNickname = nickname;
+                    localStorage.setItem('caccaNickname', nickname);
+
+                    // Entra nel gruppo
+                    await joinGroup(groupIdToJoin);
+                    
+                } catch (e) {
+                    console.error("Errore unione gruppo:", e);
+                    showMessage(e.message === "Gruppo non trovato." ? e.message : "Impossibile unirsi al gruppo. Controlla l'ID e riprova.", "Errore");
+                } finally {
+                    showLoading(false);
+                }
+            };
+        }
+
+        // --- GESTIONE SCHERMATA DI GIOCO ---
+        
+        async function joinGroup(groupId) {
+            showLoading(true);
+            currentGroupId = groupId;
+            localStorage.setItem('caccaGroupId', groupId);
+            
+            // Pulisci i listener della home
+            unsubMyGroups();
+            unsubNationalLeaderboard();
+            
+            // Resetta lo stato della fisica
+            clearPhysicsWorld();
+            lastRaceStartDate = null; // Forza il ricalcolo della fisica
+            
+            // Avvia i listener per il gruppo
+            listenToGroupData();
+            listenToPoops();
+            
+            // Mostra la schermata di gioco
+            showScreen('game');
+            showLoading(false);
+        }
+        
+        function handleGoHome() {
+            // Pulisci i listener del gruppo
+            unsubGroupData();
+            unsubPoops();
+            
+            // Resetta stato
+            currentGroupId = null;
+            currentGroupData = null;
+            currentAllPoops = [];
+            localStorage.removeItem('caccaGroupId');
+            
+            // Pulisci fisica e UI
+            clearPhysicsWorld();
+            closeGroupPanel();
+            hideModal(modals.mainMenu, modals.mainMenuContent);
+            
+            // Ricarica dati home e mostra
+            loadHomeScreenData();
+            showScreen('home');
+        }
+        
+        async function handleLeaveGroup() {
+            // Chiedi conferma (usando il nostro modale)
+            document.getElementById('form-modal-title').innerText = "Uscire dal Gruppo?";
+            document.getElementById('form-modal-subtitle').innerText = `Sei sicuro di voler lasciare "${currentGroupData.name}"? L'azione è irreversibile.`;
+            document.getElementById('form-modal-body').innerHTML = '';
+            document.getElementById('form-modal-submit').innerText = "Sì, esci";
+            document.getElementById('form-modal-submit').className = "rounded-lg bg-red-600 px-4 py-2 font-bold text-white shadow-md hover:bg-red-700"; // Stile pericoloso
+            showModal(modals.form, modals.formContent);
+
+            document.getElementById('form-modal-submit').onclick = async () => {
+                showLoading(true);
+                hideModal(modals.form, modals.formContent);
+                
+                try {
+                    const batch = writeBatch(db);
+                    
+                    // 1. Rimuovi utente da memberDetails del gruppo
+                    const groupRef = doc(db, getCollectionPath('groups'), currentGroupId);
+                    batch.update(groupRef, {
+                        [`memberDetails.${userId}`]: deleteField() // Rimuovi la chiave
+                    });
+                    
+                    // 2. Rimuovi gruppo da joinedGroups dell'utente
+                    const userRef = doc(db, getUserDataPath(userId));
+                    batch.update(userRef, {
+                        joinedGroups: arrayRemove(currentGroupId)
+                    });
+                    
+                    await batch.commit();
+                    
+                    // Aggiorna dati locali
+                    currentUserData.joinedGroups = currentUserData.joinedGroups.filter(id => id !== currentGroupId);
+                    
+                    handleGoHome(); // Torna alla home
+                    
+                } catch (e) {
+                    console.error("Errore uscita dal gruppo:", e);
+                    showMessage("Impossibile uscire dal gruppo. Riprova.", "Errore");
+                } finally {
+                    showLoading(false);
+                    // Ripristina stile pulsante modale
+                    document.getElementById('form-modal-submit').className = "rounded-lg bg-[--accent] px-4 py-2 font-bold text-[--button-text] shadow-md hover:bg-[--accent-hover]";
+                }
+            };
+        }
+
+        function handleChangeName() {
+            hideModal(modals.mainMenu, modals.mainMenuContent);
+            document.getElementById('form-modal-title').innerText = "Cambia Nickname";
+            document.getElementById('form-modal-subtitle').innerText = "Come vuoi essere chiamato?";
+            document.getElementById('form-modal-body').innerHTML = `
+                <input type="text" id="new-nickname-input" value="${currentUserData.lastNickname || ''}" placeholder="Nuovo nickname" class="w-full rounded-lg border-2 border-gray-300 px-4 py-3 focus:border-[--accent] focus:outline-none">
+            `;
+            document.getElementById('form-modal-submit').innerText = "Salva";
+            showModal(modals.form, modals.formContent);
+            
+            document.getElementById('form-modal-submit').onclick = () => {
+                const newNickname = document.getElementById('new-nickname-input').value.trim();
+                updateNickname(newNickname);
+            };
+        }
+        
+        async function handleLogPoop() {
+            const btn = document.getElementById('log-poop-btn');
+            btn.disabled = true; // Previeni doppio clic
+            
+            try {
+                const batch = writeBatch(db);
+                
+                // 1. Aggiungi documento poop
+                const poopsColRef = collection(db, getCollectionPath('groups'), currentGroupId, 'poops');
+                batch.set(doc(poopsColRef), {
+                    userId: userId,
+                    timestamp: serverTimestamp()
+                });
+                
+                // 2. Incrementa il contatore aggregato
+                const aggRef = doc(db, getCollectionPath('groupAggregates'), currentGroupId);
+                batch.update(aggRef, {
+                    totalCount: increment(1)
+                });
+                
+                await batch.commit();
+                
+                // Aggiungi l'effetto fisico
+                addPoopToPhysics();
+                
+            } catch (e) {
+                console.error("Errore nel log poop:", e);
+                showMessage("Deposito fallito! Riprova.", "Errore");
+            } finally {
+                // Riabilita dopo un breve ritardo per evitare spam
+                setTimeout(() => { btn.disabled = false; }, 300);
+            }
+        }
+        
+        // --- LISTENER E AGGIORNAMENTO UI ---
+        
+        function listenToGroupData() {
+            unsubGroupData(); // Pulisci listener precedente
+            const groupDocRef = doc(db, getCollectionPath('groups'), currentGroupId);
+            unsubGroupData = onSnapshot(groupDocRef, (docSnap) => {
+                if (docSnap.exists()) {
+                    currentGroupData = docSnap.data();
+                    rerenderUI();
+                } else {
+                    // Il gruppo è stato eliminato
+                    showMessage("Questo gruppo non esiste più.", "Errore");
+                    handleGoHome();
+                }
+            }, (error) => {
+                console.error("Errore listener gruppo:", error);
+                showMessage("Connessione al gruppo persa.", "Errore");
+                handleGoHome();
+            });
+        }
+        
+        function listenToPoops() {
+            unsubPoops(); // Pulisci listener precedente
+            // IMPORTANTE: Come da richiesta, scarichiamo TUTTI i poop
+            // e filtriamo lato client per evitare problemi di indice.
+            // Per app molto grandi, questo andrebbe ottimizzato (es. con Cloud Functions).
+            const poopsColRef = collection(db, getCollectionPath('groups'), currentGroupId, 'poops');
+            // Ordiniamo per timestamp per il feed
+            const q = query(poopsColRef, orderBy('timestamp', 'desc')); 
+            
+            unsubPoops = onSnapshot(q, (querySnapshot) => {
+                currentAllPoops = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                rerenderUI();
+            }, (error) => {
+                console.error("Errore listener poops:", error);
+            });
+        }
+        
+        function rerenderUI() {
+            if (!currentGroupData || !currentAllPoops || !userId) return;
+            
+            // --- FILTRAGGIO DATI ---
+            // Converti il timestamp di inizio gara (solo se esiste)
+            const raceStartDate = currentGroupData.currentRaceStartDate ? 
+                                  currentGroupData.currentRaceStartDate.toDate() : 
+                                  new Date(0); // Inizio dei tempi
+                                  
+            // Filtra i poop della gara attuale
+            // currentAllPoops è già ordinato da 'desc' (più recente prima)
+            const racePoops = currentAllPoops.filter(p => 
+                p.timestamp && p.timestamp.toDate() >= raceStartDate
+            );
+            
+            const totalPoops = currentAllPoops;
+
+            // --- AGGIORNA SCHERMATA GIOCO ---
+            const myRacePoops = racePoops.filter(p => p.userId === userId);
+            const myNickname = currentGroupData.memberDetails[userId] || 'Tu';
+            
+            document.getElementById('group-name-header').innerText = currentGroupData.name;
+            document.getElementById('group-race-total').innerText = racePoops.length;
+            document.getElementById('user-nickname-display').innerText = myNickname;
+            document.getElementById('personal-count').innerText = myRacePoops.length;
+            document.getElementById('group-id-display').value = currentGroupId; // Aggiorna ID Gruppo
+            
+            // --- AGGIORNA MUCCHIO FISICO ---
+            const newRaceStartDateMillis = raceStartDate.getTime();
+            if (lastRaceStartDate !== newRaceStartDateMillis) {
+                // La gara è stata resettata! "SCARICO"
+                console.log("Rilevato reset gara! SCARICO...");
+                clearPhysicsWorld();
+                lastRaceStartDate = newRaceStartDateMillis;
+            }
+            
+            // Sincronizza il numero di 💩 fisici con i miei poop della gara
+            const currentPhysicsPoops = physicsElements.size;
+            const diff = myRacePoops.length - currentPhysicsPoops;
+            
+            if (diff > 0) {
+                // Aggiungi i poop mancanti
+                for (let i = 0; i < diff; i++) {
+                    // Aggiungili con un piccolo ritardo per non bloccare
+                    setTimeout(addPoopToPhysics, i * 50);
+                }
+            } else if (diff < 0) {
+                // Troppi poop (raro, ma per sicurezza)
+                clearPhysicsWorld();
+                for (let i = 0; i < myRacePoops.length; i++) {
+                    setTimeout(addPoopToPhysics, i * 50);
+                }
+            }
+            
+            // --- AGGIORNA PANNELLO GRUPPO ---
+            updateGroupPanelUI(racePoops, totalPoops);
+        }
+        
+        function updateGroupPanelUI(racePoops, totalPoops) {
+            if (!currentGroupData) return;
+            
+            const isTotalView = !document.getElementById('toggle-race').classList.contains('text-[--accent]');
+            const poopsToAnalyze = isTotalView ? totalPoops : racePoops;
+            
+            const members = currentGroupData.memberDetails || {};
+            
+            // 1. Calcola Leaderboard
+            const counts = {};
+            poopsToAnalyze.forEach(p => {
+                counts[p.userId] = (counts[p.userId] || 0) + 1;
+            });
+            
+            const leaderboardData = Object.keys(members)
+                .map(uid => ({
+                    userId: uid,
+                    nickname: members[uid] || 'Ex Membro',
+                    count: counts[uid] || 0
+                }))
+                .sort((a, b) => b.count - a.count); // Ordina per conteggio
+            
+            // 2. Render Leaderboard
+            const leaderboardContainer = document.getElementById('group-leaderboard');
+            leaderboardContainer.innerHTML = '';
+            if (leaderboardData.length === 0) {
+                leaderboardContainer.innerHTML = `<p class="text-gray-500">Nessun membro nel gruppo.</p>`;
+            } else {
+                leaderboardData.forEach((member, index) => {
+                    const rankEmoji = index === 0 && member.count > 0 ? '🥇' : (index === 1 ? '🥈' : (index === 2 ? '🥉' : ''));
+                    const itemEl = document.createElement('div');
+                    itemEl.className = "flex justify-between items-center p-3 bg-gray-50 rounded-lg min-w-0"; // Aggiunto min-w-0
+                    itemEl.innerHTML = `
+                        <div class="flex items-center space-x-2 min-w-0"> <!-- Aggiunto space-x-2 e min-w-0 -->
+                            <span class="inline-block flex-shrink-0 w-10 text-left">${index + 1}. ${rankEmoji}</span> <!-- Più largo, flex-shrink-0 -->
+                            <span class="font-semibold text-[--text-dark] truncate">${member.nickname}</span> <!-- Il nome si tronca -->
+                        </div>
+                        <span class="font-bold text-[--text-dark] flex-shrink-0 ml-2">${member.count}</span> <!-- Aggiunto flex-shrink-0 e margin -->
+                    `;
+                    leaderboardContainer.appendChild(itemEl);
+                });
+            }
+            
+            // 3. Render Sezioni Specifiche
+            if (isTotalView) {
+                // VISTA TOTALE: Grafico a Barre
+                const totalCount = leaderboardData.reduce((sum, m) => sum + m.count, 0);
+                const barContainer = document.getElementById('stacked-bar-chart');
+                const legendContainer = document.getElementById('stacked-bar-legend');
+                barContainer.innerHTML = '';
+                legendContainer.innerHTML = '';
+                
+                if (totalCount > 0) {
+                    leaderboardData.forEach(member => {
+                        if (member.count === 0) return;
+                        const percentage = (member.count / totalCount) * 100;
+                        const color = getMemberColor(member.userId);
+                        
+                        // Barra
+                        const barSegment = document.createElement('div');
+                        barSegment.style.width = `${percentage}%`;
+                        barSegment.style.backgroundColor = color;
+                        barSegment.title = `${member.nickname}: ${member.count} (${percentage.toFixed(1)}%)`;
+                        barContainer.appendChild(barSegment);
+                        
+                        // Legenda
+                        const legendItem = document.createElement('div');
+                        legendItem.className = "flex items-center space-x-2";
+                        legendItem.innerHTML = `
+                            <div class="h-3 w-3 rounded-full" style="background-color: ${color}"></div>
+                            <span class="text-gray-700">${member.nickname}: 
+                                <span class="font-bold">${member.count}</span> 
+                                (${percentage.toFixed(1)}%)
+                            </span>
+                        `;
+                        legendContainer.appendChild(legendItem);
+                    });
+                } else {
+                     legendContainer.innerHTML = `<p class="text-gray-500">Nessun deposito totale ancora.</p>`;
+                }
+
+            } else {
+                // VISTA GARA: Storico
+                const historyContainer = document.getElementById('race-history-feed');
+                historyContainer.innerHTML = '';
+                if (racePoops.length === 0) {
+                    historyContainer.innerHTML = `<p class="text-gray-500 text-center mt-10">La gara è pulita... per ora.</p>`;
+                } else {
+                    // racePoops è già ordinato desc
+                    racePoops.forEach(poop => {
+                        const nickname = members[poop.userId] || 'Ex Membro';
+                        const preciseTime = formatPreciseTime(poop.timestamp); // Usa la new funzione
+                        
+                        const itemEl = document.createElement('div');
+                        itemEl.className = "text-sm";
+                        itemEl.innerHTML = `
+                            <span class="font-semibold text-[--text-dark]">${nickname}</span>
+                            <span class="text-gray-600">ha fatto 💩</span>
+                            <span class="text-gray-500 float-right">${preciseTime}</span> <!-- Orario preciso -->
+                        `;
+                        historyContainer.appendChild(itemEl);
+                    });
+                }
+            }
+        }
+        
+        async function handleFlushPile() {
+            // Chiedi conferma
+            document.getElementById('form-modal-title').innerText = "Iniziare Nuova Gara?";
+            document.getElementById('form-modal-subtitle').innerText = "Questa azione 'scaricherà' il mucchio della gara attuale e ne inizierà una nuova per tutti. Il totale storico non sarà modificato. Sei sicuro?";
+            document.getElementById('form-modal-body').innerHTML = '';
+            document.getElementById('form-modal-submit').innerText = "Sì, Scarica!";
+            document.getElementById('form-modal-submit').className = "rounded-lg bg-[--accent] px-4 py-2 font-bold text-[--button-text] shadow-md hover:bg-[--accent-hover]";
+            showModal(modals.form, modals.formContent);
+
+            document.getElementById('form-modal-submit').onclick = async () => {
+                showLoading(true);
+                hideModal(modals.form, modals.formContent);
+                try {
+                    const groupRef = doc(db, getCollectionPath('groups'), currentGroupId);
+                    await updateDoc(groupRef, {
+                        currentRaceStartDate: serverTimestamp()
+                    });
+                    // Il listener 'listenToGroupData' rileverà il cambiamento
+                    // e 'rerenderUI' si occuperà di pulire la fisica.
+                    closeGroupPanel();
+                } catch (e) {
+                    console.error("Errore flush pile:", e);
+                    showMessage("Impossibile scaricare. Riprova.", "Errore");
+                } finally {
+                    showLoading(false);
+                    // Ripristina stile pulsante modale
+                    document.getElementById('form-modal-submit').className = "rounded-lg bg-[--accent] px-4 py-2 font-bold text-[--button-text] shadow-md hover:bg-[--accent-hover]";
+                }
+            };
+        }
+        
+        // --- CHIAMATA GEMINI API ---
+        
+        async function handleEpicSummary() {
+            const geminiLoading = document.getElementById('gemini-loading');
+            const geminiResult = document.getElementById('gemini-result');
+            const geminiShareBtn = document.getElementById('gemini-share-btn');
+            
+            geminiLoading.classList.remove('hidden');
+            geminiResult.classList.add('hidden');
+            geminiShareBtn.classList.add('hidden'); // Nascondi anche il pulsante share
+            showModal(modals.gemini, modals.geminiContent);
+            
+            // Prepara i dati per l'IA
+            const isTotalView = !document.getElementById('toggle-race').classList.contains('text-[--accent]');
+            const members = currentGroupData.memberDetails || {};
+            
+            const poopsToAnalyze = isTotalView ? 
+                currentAllPoops : 
+                currentAllPoops.filter(p => p.timestamp && p.timestamp.toDate() >= currentGroupData.currentRaceStartDate.toDate());
+
+            const counts = {};
+            poopsToAnalyze.forEach(p => {
+                counts[p.userId] = (counts[p.userId] || 0) + 1;
+            });
+            const leaderboardData = Object.keys(members)
+                .map(uid => ({
+                    nickname: members[uid] || 'Ex Membro',
+                    count: counts[uid] || 0
+                }))
+                .sort((a, b) => b.count - a.count);
+                
+            if (leaderboardData.length === 0 || leaderboardData.every(m => m.count === 0)) {
+                geminiResult.innerText = "Il cronista non ha nulla da raccontare... il campo è immacolato. Iniziate la gara!";
+                geminiLoading.classList.add('hidden');
+                geminiResult.classList.remove('hidden');
+                geminiShareBtn.classList.add('hidden'); // Assicurati sia nascosto
+                return;
+            }
+
+            // Costruisci il prompt
+            const systemPrompt = `Sei un cronista sportivo esagerato, drammatico e molto ironico. Stai commentando la "Cacca Cup", una competizione prestigiosa. 
+            REGOLE IMPORTANTI:
+            1. NON usare MAI la parola "cacca" o termini volgari. 
+            2. Usa eufemismi creativi e altisonanti come "deposito", "rilascio", "opera", "contributo", "capolavoro", "produzione", "manufatto".
+            3. Sii drammatico, usa metafore sportive (es. "sprint finale", "testa a testa", "medaglia d'oro").
+            4. Annuncia il vincitore (o i vincitori) con enfasi.
+            5. Commenta brevemente la performance degli altri partecipanti.
+            6. Sii MOLTO conciso. Massimo 3-4 frasi in totale. Un paragrafo breve e tagliente.`;
+            
+            const userQuery = `Ecco la classifica finale per la "${currentGroupData.name}" (vista ${isTotalView ? 'TOTALE' : 'GARA ATTUALE'}): 
+            ${JSON.stringify(leaderboardData)}. 
+            Fai la tua telecronaca!`;
+            
+            const apiKey = ""; // Lascia vuoto, sarà gestito da Canvas
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                },
+            };
+            
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`Errore API Gemini: ${response.statusText}`);
+                }
+                
+                const result = await response.json();
+                const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                
+                if (text) {
+                    geminiResult.innerText = text;
+                    geminiShareBtn.classList.remove('hidden'); // Mostra il pulsante share
+                    geminiShareBtn.onclick = () => shareSummary(text); // Collega l'evento
+                } else {
+                    throw new Error("Risposta vuota dall'IA.");
+                }
+                
+            } catch (error) {
+                console.error("Errore Gemini:", error);
+                geminiResult.innerText = "Il nostro cronista ha avuto un blocco... riprova più tardi.";
+                geminiShareBtn.classList.add('hidden'); // Nascondi in caso di errore
+            } finally {
+                geminiLoading.classList.add('hidden');
+                geminiResult.classList.remove('hidden');
+            }
+        }
+        
+        // --- Funzione per Condividere Riassunto ---
+        function shareSummary(summaryText) {
+            const shareData = {
+                title: `Riassunto Epico Cacca Cup: ${currentGroupData.name}`,
+                text: `${summaryText}\n\n---\nUnisciti alla gara su Cacca Cup:\n`,
+                url: window.location.href // Link all'app
+            };
+
+            if (navigator.share) {
+                // API Web Share (per mobile/WhatsApp)
+                navigator.share(shareData)
+                    .then(() => console.log('Riassunto condiviso!'))
+                    .catch((error) => console.error('Errore condivisione:', error));
+            } else {
+                // Fallback per Desktop: Copia negli appunti
+                const textToCopy = `${shareData.title}\n${shareData.text}${shareData.url}`;
+                const textArea = document.createElement("textarea");
+                textArea.value = textToCopy;
+                textArea.style.position = "fixed";  // Nascondi
+                textArea.style.left = "-9999px";
+                textArea.style.top = "0";
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+                try {
+                    document.execCommand('copy');
+                    showMessage("Link e riassunto copiati negli appunti!", "Copiato!");
+                } catch (err) {
+                    console.error('Errore copia fallback:', err);
+                    showMessage("Impossibile condividere o copiare su questo browser.", "Errore");
+                }
+                document.body.removeChild(textArea);
+            }
+        }
+        
+        // --- Funzioni per ID Gruppo ---
+        
+        function handleCopyGroupId() {
+            const input = document.getElementById('group-id-display');
+            input.select(); // Seleziona il testo
+            try {
+                // Usa execCommand per massima compatibilità (navigator.clipboard richiede permessi)
+                document.execCommand('copy');
+                showMessage("ID Gruppo copiato negli appunti!", "Copiato!");
+            } catch (err) {
+                console.error('Errore copia ID:', err);
+                showMessage("Impossibile copiare l'ID. Riprova.", "Errore");
+            }
+        }
+
+        function handleShareGroupId() {
+            const shareText = `Unisciti alla Cacca Cup e fai vedere chi spinge di più!\n\nID Gruppo: ${currentGroupId}\n\n`;
+            const shareData = {
+                title: `Unisciti al mio gruppo Cacca Cup!`,
+                text: shareText,
+                url: window.location.href // Link all'app
+            };
+
+            if (navigator.share) {
+                navigator.share(shareData)
+                    .then(() => console.log('Invito condiviso!'))
+                    .catch((error) => console.error('Errore condivisione invito:', error));
+            } else {
+                // Fallback Copia
+                const textToCopy = `${shareData.title}\n${shareText}${shareData.url}`;
+                const textArea = document.createElement("textarea");
+                textArea.value = textToCopy;
+                textArea.style.position = "fixed";
+                textArea.style.left = "-9999px";
+                document.body.appendChild(textArea);
+                textArea.select();
+                try {
+                    document.execCommand('copy');
+                    showMessage("Link d'invito copiato negli appunti!", "Copiato!");
+                } catch (err) {
+                    console.error('Errore copia fallback:', err);
+                }
+                document.body.removeChild(textArea);
+            }
+        }
+        
+        // --- GESTIONE IMPOSTAZIONI GRUPPO ---
+        
+        function handleOpenGroupSettings() {
+            hideModal(modals.mainMenu, modals.mainMenuContent);
+            
+            // Leggi l'impostazione corrente e seleziona la radio giusta
+            const currentDuration = currentGroupData.raceDuration || 'manual';
+            const radio = document.querySelector(`input[name="race-duration"][value="${currentDuration}"]`);
+            if (radio) {
+                radio.checked = true;
+            }
+            
+            showModal(modals.groupSettings, modals.groupSettingsContent);
+        }
+        
+        async function handleSaveGroupSettings() {
+            const selectedDuration = document.querySelector('input[name="race-duration"]:checked').value;
+            if (!selectedDuration) return;
+            
+            showLoading(true);
+            try {
+                const groupRef = doc(db, getCollectionPath('groups'), currentGroupId);
+                await updateDoc(groupRef, {
+                    raceDuration: selectedDuration
+                });
+                hideModal(modals.groupSettings, modals.groupSettingsContent);
+            } catch (e) {
+                console.error("Errore salvataggio impostazioni:", e);
+                showMessage("Impossibile salvare le impostazioni. Riprova.", "Errore");
+            } finally {
+                showLoading(false);
+            }
+        }
+        
+        // --- GESTIONE PANNELLI E MODALI ---
+        
+        function openGroupPanel() {
+            panels.groupOverlay.classList.remove('opacity-0', 'pointer-events-none');
+            panels.group.classList.remove('translate-x-full');
+        }
+        
+        function closeGroupPanel() {
+            panels.groupOverlay.classList.add('opacity-0', 'pointer-events-none');
+            panels.group.classList.add('translate-x-full');
+        }
+        
+        function openMainMenu() {
+            showModal(modals.mainMenu, modals.mainMenuContent);
+        }
+        
+        function closeMainMenu() {
+            hideModal(modals.mainMenu, modals.mainMenuContent);
+        }
+        
+        function setupEventListeners() {
+            // Home
+            document.getElementById('create-group-btn').onclick = handleCreateGroup;
+            document.getElementById('join-group-btn').onclick = handleJoinGroup;
+            
+            // Modale Form (Generico)
+            document.getElementById('form-modal-cancel').onclick = () => hideModal(modals.form, modals.formContent);
+            modals.form.onclick = (e) => {
+                if (e.target === modals.form) hideModal(modals.form, modals.formContent);
+            };
+
+            // Gioco
+            document.getElementById('log-poop-btn').onclick = handleLogPoop;
+            document.getElementById('game-header').onclick = openGroupPanel;
+            document.getElementById('main-menu-btn').onclick = (e) => {
+                e.stopPropagation(); // Evita di aprire il pannello
+                openMainMenu();
+            };
+            
+            // Pannello Gruppo
+            document.getElementById('close-panel-btn').onclick = closeGroupPanel;
+            panels.groupOverlay.onclick = closeGroupPanel;
+            document.getElementById('flush-btn').onclick = handleFlushPile;
+            document.getElementById('gemini-summary-btn').onclick = handleEpicSummary;
+            document.getElementById('copy-group-id-btn').onclick = handleCopyGroupId;
+            document.getElementById('share-group-id-btn').onclick = handleShareGroupId;
+            
+            // Toggle Gara/Totale
+            const toggleRaceBtn = document.getElementById('toggle-race');
+            const toggleTotalBtn = document.getElementById('toggle-total');
+            const toggleBg = document.getElementById('stats-toggle-bg');
+            
+            toggleRaceBtn.onclick = () => {
+                toggleBg.style.transform = 'translateX(0)';
+                toggleRaceBtn.classList.add('text-[--accent]', 'font-bold');
+                toggleRaceBtn.classList.remove('text-gray-600', 'font-semibold');
+                toggleTotalBtn.classList.add('text-gray-600', 'font-semibold');
+                toggleTotalBtn.classList.remove('text-[--accent]', 'font-bold');
+                
+                document.getElementById('race-section').classList.remove('hidden');
+                document.getElementById('total-section').classList.add('hidden');
+                rerenderUI(); // Aggiorna i dati
+            };
+            toggleTotalBtn.onclick = () => {
+                toggleBg.style.transform = 'translateX(100%)';
+                toggleTotalBtn.classList.add('text-[--accent]', 'font-bold');
+                toggleTotalBtn.classList.remove('text-gray-600', 'font-semibold');
+                toggleRaceBtn.classList.add('text-gray-600', 'font-semibold');
+                toggleRaceBtn.classList.remove('text-[--accent]', 'font-bold');
+                
+                document.getElementById('race-section').classList.add('hidden');
+                document.getElementById('total-section').classList.remove('hidden');
+                rerenderUI(); // Aggiorna i dati
+            };
+            
+            // Menu Principale (3 puntini)
+            document.getElementById('group-settings-btn').onclick = handleOpenGroupSettings;
+            document.getElementById('change-name-btn').onclick = handleChangeName;
+            document.getElementById('go-home-btn').onclick = handleGoHome;
+            document.getElementById('leave-group-btn').onclick = handleLeaveGroup;
+            document.getElementById('close-main-menu-btn').onclick = closeMainMenu;
+            modals.mainMenu.onclick = (e) => {
+                if (e.target === modals.mainMenu) closeMainMenu();
+            };
+            
+            // Modale Impostazioni Gruppo
+            document.getElementById('group-settings-cancel').onclick = () => hideModal(modals.groupSettings, modals.groupSettingsContent);
+            document.getElementById('group-settings-save').onclick = handleSaveGroupSettings;
+            modals.groupSettings.onclick = (e) => {
+                if (e.target === modals.groupSettings) hideModal(modals.groupSettings, modals.groupSettingsContent);
+            };
+            
+            // Modale Gemini
+            document.getElementById('gemini-modal-close').onclick = () => hideModal(modals.gemini, modals.geminiContent);
+            modals.gemini.onclick = (e) => {
+                if (e.target === modals.gemini) hideModal(modals.gemini, modals.geminiContent);
+            };
+            
+            // Modale Messaggio
+            document.getElementById('message-modal-ok').onclick = () => hideModal(modals.message, modals.messageContent);
+            
+            // Gesti Swipe
+            let touchStartX = 0;
+            let panelTouchStartX = 0;
+            
+            // Swipe per aprire (sulla schermata di gioco)
+            screens.game.addEventListener('touchstart', (e) => {
+                touchStartX = e.touches[0].clientX;
+            }, { passive: true });
+            
+            screens.game.addEventListener('touchmove', (e) => {
+                if (touchStartX > window.innerWidth - 50) { // Inizia dal bordo dx
+                    const diffX = touchStartX - e.touches[0].clientX;
+                    if (diffX > 50) { // Swipe verso sinistra
+                        openGroupPanel();
+                        touchStartX = 0; // Resetta
+                    }
+                }
+            }, { passive: true });
+            
+            // Swipe per chiudere (sul pannello)
+            panels.group.addEventListener('touchstart', (e) => {
+                panelTouchStartX = e.touches[0].clientX;
+            }, { passive: true });
+            
+            panels.group.addEventListener('touchmove', (e) => {
+                const diffX = e.touches[0].clientX - panelTouchStartX;
+                if (diffX > 80) { // Swipe verso destra
+                    closeGroupPanel();
+                    panelTouchStartX = 0; // Resetta
+                }
+            }, { passive: true });
+        }
+
+        // --- INIZIO APPLICAZIONE ---
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            setupEventListeners();
+            setupPhysics();
+            initializeAppAndAuth();
+        });
+
+    </script>
+</body>
+</html>
+
